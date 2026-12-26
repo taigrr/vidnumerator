@@ -9,6 +9,13 @@ The list of strings returned are the full filepaths to valid devices.
 
 VidNumerator's device probing is Linux-only because it depends on V4L2. Other platforms build successfully and return `ErrUnsupportedPlatform`.
 
+```go
+devices, err := vidnumerator.EnumeratedVideoDevices()
+if errors.Is(err, vidnumerator.ErrUnsupportedPlatform) {
+    // running on a non-Linux platform
+}
+```
+
 ## Technical Details
 
 The library works by:
