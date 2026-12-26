@@ -9,6 +9,13 @@ The list of strings returned are the full filepaths to valid devices.
 
 VidNumerator's device probing is Linux-only because it depends on V4L2. Other platforms build successfully and return `ErrUnsupportedPlatform`.
 
+```go
+devices, err := vidnumerator.EnumeratedVideoDevices()
+if errors.Is(err, vidnumerator.ErrUnsupportedPlatform) {
+    // running on a non-Linux platform
+}
+```
+
 ## Technical Details
 
 The library works by:
@@ -36,6 +43,7 @@ for _, device := range devices {
 
 ## Implementation Notes
 
+- Opens candidate paths in nonblocking mode so probing does not wait for device data or FIFO writers
 - Uses direct syscalls via `golang.org/x/sys/unix`
 - Implements custom ioctl constants for V4L2 device querying
 - Uses capability bit checks instead of matching one exact integer value, so drivers with additional flags still work correctly

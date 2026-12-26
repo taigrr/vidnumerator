@@ -1,7 +1,5 @@
 module github.com/taigrr/vidnumerator
 
-go 1.27.1
+go 1.27.5
 
-toolchain go1.27.3
-
-require golang.org/x/sys v0.49.0
+require golang.org/x/sys v0.51.0
