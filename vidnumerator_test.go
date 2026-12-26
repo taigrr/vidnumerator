@@ -287,3 +287,33 @@ func TestEnumeratedVideoDevicesFromEntriesStopsOnUnexpectedError(t *testing.T) {
 		t.Fatalf("returned partial results %v with error", devices)
 	}
 }
+
+// Global capabilities describe the whole physical device, not necessarily the
+// particular node being probed. Never combine them with device-specific flags.
+func TestCapIsVideoCaptureCapabilityPrecedence(t *testing.T) {
+	captureStreaming := V4L2CapVideoCapture | V4L2CapStreaming
+	tests := []struct {
+		name   string
+		global uint32
+		device uint32
+		want   bool
+	}{
+		{name: "empty device caps override global capture", global: V4L2CapDeviceCaps | captureStreaming},
+		{name: "device lacks capture", global: V4L2CapDeviceCaps | captureStreaming, device: V4L2CapStreaming},
+		{name: "device lacks streaming", global: V4L2CapDeviceCaps | captureStreaming, device: V4L2CapVideoCapture},
+		{name: "capture and streaming cannot be combined across fields", global: V4L2CapDeviceCaps | V4L2CapStreaming, device: V4L2CapVideoCapture},
+		{name: "legacy single planar capture", global: captureStreaming, want: true},
+		{name: "legacy multi planar capture", global: V4L2CapVideoCaptureMPlane | V4L2CapStreaming, want: true},
+		{name: "unadvertised device caps ignored", device: captureStreaming},
+		{name: "unadvertised device caps cannot supply streaming", global: V4L2CapVideoCapture, device: captureStreaming},
+		{name: "legacy flags override conflicting device caps", global: captureStreaming, device: V4L2CapStreaming, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			capability := cap{capabilities: test.global, deviceCaps: test.device}
+			if got := capability.isVideoCapture(); got != test.want {
+				t.Fatalf("isVideoCapture() = %v, want %v (global=%#x, device=%#x)", got, test.want, test.global, test.device)
+			}
+		})
+	}
+}
