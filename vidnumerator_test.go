@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -315,5 +317,36 @@ func TestCapIsVideoCaptureCapabilityPrecedence(t *testing.T) {
 				t.Fatalf("isVideoCapture() = %v, want %v (global=%#x, device=%#x)", got, test.want, test.global, test.device)
 			}
 		})
+	}
+}
+
+func TestIsVideoCaptureDoesNotBlockOnFIFO(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "video0")
+	if err := unix.Mkfifo(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		capture, err := IsVideoCapture(path)
+		if capture {
+			result <- errors.New("FIFO reported as video capture")
+			return
+		}
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if !errors.Is(err, unix.ENOTTY) {
+			t.Fatalf("FIFO probe error = %v, want ENOTTY", err)
+		}
+	case <-time.After(2 * time.Second):
+		// Unblock the reader so a regression does not leak a goroutine.
+		fd, err := unix.Open(path, unix.O_RDWR|unix.O_NONBLOCK, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer unix.Close(fd)
+		<-result
+		t.Fatal("device probe blocked waiting for a FIFO writer")
 	}
 }
